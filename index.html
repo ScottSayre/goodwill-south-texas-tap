@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Goodwill South Texas Tap</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #003b71;
+      color: white;
+    }
+
+    header {
+      padding: 18px;
+      text-align: center;
+      background: #002b52;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 30px;
+    }
+
+    #game {
+      max-width: 950px;
+      margin: auto;
+      padding: 16px;
+    }
+
+    #map {
+      height: 520px;
+      border-radius: 18px;
+      overflow: hidden;
+      margin-top: 16px;
+      border: 4px solid white;
+    }
+
+    .card {
+      background: #005daa;
+      padding: 16px;
+      border-radius: 18px;
+      margin-top: 16px;
+    }
+
+    button {
+      background: #8dc63f;
+      color: #073b16;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 999px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 12px;
+      font-size: 16px;
+    }
+
+    button:hover {
+      background: #7ab832;
+    }
+
+    .score {
+      font-size: 26px;
+      font-weight: bold;
+      color: #ffd100;
+    }
+
+    .small {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Goodwill South Texas Tap</h1>
+    <p>Tap where you think the Goodwill location is.</p>
+  </header>
+
+  <div id="game">
+    <div class="card">
+      <h2 id="locationName">Loading...</h2>
+      <p id="hint"></p>
+      <p>Round <span id="round">1</span> of 5</p>
+      <p>Total Score: <span id="totalScore">0</span></p>
+      <p class="small">No city labels. No street labels. Just your South Texas Goodwill knowledge.</p>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="card" id="result" style="display:none;">
+      <p id="distanceText"></p>
+      <p class="score" id="pointsText"></p>
+      <p id="storyText"></p>
+      <button onclick="nextRound()">Next Location</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    const allLocations = [
+      {
+        name: "Goodwill Alamo Thrift Store",
+        hint: "1323 W Frontage Rd, Alamo, TX 78516",
+        lat: 26.1857,
+        lng: -98.1345,
+        story: "This is the Goodwill South Texas Alamo Thrift Store."
+      },
+      {
+        name: "Goodwill Brownsville - Frontage Rd.",
+        hint: "394 N Expressway 77, Brownsville, TX 78521",
+        lat: 25.9223,
+        lng: -97.5119,
+        story: "This Brownsville location is on North Expressway 77."
+      },
+      {
+        name: "Goodwill Brownsville - Ruben Torres",
+        hint: "1765 Ruben Torres Sr. Blvd., Brownsville, TX 78521",
+        lat: 25.9539,
+        lng: -97.4914,
+        story: "This Brownsville store is on Ruben Torres Sr. Blvd."
+      },
+      {
+        name: "Goodwill Edinburg - McColl",
+        hint: "1561 S. McColl Rd., Edinburg, TX 78539",
+        lat: 26.2870,
+        lng: -98.2066,
+        story: "This Edinburg thrift store is on South McColl Road."
+      },
+      {
+        name: "Goodwill Edinburg - Wisconsin",
+        hint: "3502 S Interstate 69C, Edinburg, TX 78542",
+        lat: 26.2665,
+        lng: -98.1699,
+        story: "This Edinburg location is on Interstate 69C."
+      },
+      {
+        name: "Goodwill Harlingen - Dixieland",
+        hint: "702 Dixieland Rd., Harlingen, TX 78552",
+        lat: 26.1998,
+        lng: -97.7122,
+        story: "This Harlingen thrift store is on Dixieland Road."
+      },
+      {
+        name: "Goodwill Harlingen - Ed Carey",
+        hint: "1101 N Ed Carey Dr., Harlingen, TX 78550",
+        lat: 26.2027,
+        lng: -97.6872,
+        story: "This Harlingen thrift store is on North Ed Carey Drive."
+      },
+      {
+        name: "Goodwill McAllen - South",
+        hint: "5008 W Expressway 83, McAllen, TX",
+        lat: 26.2042,
+        lng: -98.2859,
+        story: "This McAllen South location is near Expressway 83."
+      },
+      {
+        name: "Goodwill McAllen - Nolana",
+        hint: "2713 W. Nolana Ave, McAllen, TX 78504",
+        lat: 26.2393,
+        lng: -98.2477,
+        story: "This McAllen thrift store is on West Nolana Avenue."
+      },
+      {
+        name: "Goodwill Palmhurst",
+        hint: "300 E. Mile 3 Rd. Unit 101, Palmhurst, TX 78573",
+        lat: 26.2587,
+        lng: -98.3040,
+        story: "This Palmhurst thrift store serves the Mission/Palmhurst area."
+      },
+      {
+        name: "Goodwill San Juan",
+        hint: "824 N Veterans Blvd., San Juan, TX 78589",
+        lat: 26.1980,
+        lng: -98.1557,
+        story: "This San Juan location is on North Veterans Boulevard."
+      },
+      {
+        name: "Goodwill Corpus Christi - Clearance Store",
+        hint: "4135 Ayers Street, Corpus Christi, TX 78415",
+        lat: 27.7417,
+        lng: -97.4150,
+        story: "This is the Goodwill South Texas Clearance Store in Corpus Christi."
+      },
+      {
+        name: "Goodwill Corpus Christi - Flour Bluff",
+        hint: "10209 S. Padre Island Dr., Corpus Christi, TX 78418",
+        lat: 27.6658,
+        lng: -97.2910,
+        story: "This Corpus Christi location is in the Flour Bluff area."
+      },
+      {
+        name: "Goodwill Corpus Christi - Staples/Saratoga",
+        hint: "6526 S. Staples St., Corpus Christi, TX 78413",
+        lat: 27.6846,
+        lng: -97.3745,
+        story: "This thrift store is near Staples and Saratoga."
+      },
+      {
+        name: "Goodwill Corpus Christi - Annaville",
+        hint: "11330 Leopard St., Corpus Christi, TX 78410",
+        lat: 27.8475,
+        lng: -97.5876,
+        story: "This Corpus Christi thrift store is in the Annaville area."
+      },
+      {
+        name: "Goodwill Portland",
+        hint: "1550 Wildcat Dr., Portland, TX 78374",
+        lat: 27.8913,
+        lng: -97.3287,
+        story: "This Portland location is on Wildcat Drive."
+      },
+      {
+        name: "Goodwill Rockport",
+        hint: "1326 Highway 35 North, Rockport, TX 78382",
+        lat: 28.0371,
+        lng: -97.0497,
+        story: "This Rockport thrift store is on Highway 35 North."
+      },
+      {
+        name: "Goodwill Victoria - Houston Hwy",
+        hint: "4302 Houston Hwy, Victoria, TX 77901",
+        lat: 28.8290,
+        lng: -96.9596,
+        story: "This Victoria thrift store is on Houston Highway."
+      },
+      {
+        name: "Goodwill Victoria - Larkspur",
+        hint: "214 E. Larkspur St., Victoria, TX 77904",
+        lat: 28.8598,
+        lng: -96.9992,
+        story: "This Victoria thrift store is on East Larkspur Street."
+      },
+      {
+        name: "Goodwill Beeville",
+        hint: "205 N. Washington St., Beeville, TX 78102",
+        lat: 28.4019,
+        lng: -97.7482,
+        story: "This Goodwill South Texas location is in Beeville."
+      },
+      {
+        name: "Goodwill Alice",
+        hint: "1501 E Main St. Ste. 17, Alice, TX 78332",
+        lat: 27.7522,
+        lng: -98.0569,
+        story: "This Alice thrift store is located at Sagewood Mall."
+      }
+    ];
+
+    let locations = shuffle(allLocations).slice(0, 5);
+    let currentRound = 0;
+    let totalScore = 0;
+    let guessMarker = null;
+    let answerMarker = null;
+    let line = null;
+    let hasGuessed = false;
+
+    const map = L.map("map", {
+      zoomControl: true
+    }).setView([27.1, -97.9], 7);
+
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png", {
+      maxZoom: 18,
+      attribution: "© OpenStreetMap © CARTO"
+    }).addTo(map);
+
+    function loadRound() {
+      hasGuessed = false;
+
+      const location = locations[currentRound];
+
+      document.getElementById("locationName").textContent = location.name;
+      document.getElementById("hint").textContent = location.hint;
+      document.getElementById("round").textContent = currentRound + 1;
+      document.getElementById("result").style.display = "none";
+
+      if (guessMarker) map.removeLayer(guessMarker);
+      if (answerMarker) map.removeLayer(answerMarker);
+      if (line) map.removeLayer(line);
+
+      guessMarker = null;
+      answerMarker = null;
+      line = null;
+    }
+
+    map.on("click", function(e) {
+      if (hasGuessed) return;
+
+      hasGuessed = true;
+
+      const location = locations[currentRound];
+
+      const guessLat = e.latlng.lat;
+      const guessLng = e.latlng.lng;
+
+      guessMarker = L.marker([guessLat, guessLng]).addTo(map)
+        .bindPopup("Your Guess")
+        .openPopup();
+
+      answerMarker = L.marker([location.lat, location.lng]).addTo(map)
+        .bindPopup(location.name);
+
+      line = L.polyline(
+        [
+          [guessLat, guessLng],
+          [location.lat, location.lng]
+        ],
+        { color: "red", weight: 3 }
+      ).addTo(map);
+
+      const distance = getDistanceMiles(
+        guessLat,
+        guessLng,
+        location.lat,
+        location.lng
+      );
+
+      const points = calculateScore(distance);
+      totalScore += points;
+
+      document.getElementById("distanceText").textContent =
+        `You were ${distance.toFixed(1)} miles away.`;
+
+      document.getElementById("pointsText").textContent =
+        `+${points} points`;
+
+      document.getElementById("storyText").textContent = location.story;
+
+      document.getElementById("totalScore").textContent = totalScore;
+
+      document.getElementById("result").style.display = "block";
+    });
+
+    function nextRound() {
+      currentRound++;
+
+      if (currentRound >= locations.length) {
+        endGame();
+      } else {
+        loadRound();
+      }
+    }
+
+    function endGame() {
+      document.getElementById("locationName").textContent = "Game Over!";
+      document.getElementById("hint").textContent =
+        `Final Score: ${totalScore} out of 5000`;
+
+      document.getElementById("result").style.display = "none";
+
+      if (guessMarker) map.removeLayer(guessMarker);
+      if (answerMarker) map.removeLayer(answerMarker);
+      if (line) map.removeLayer(line);
+
+      const playAgain = document.createElement("button");
+      playAgain.textContent = "Play Again";
+      playAgain.onclick = function() {
+        location.reload();
+      };
+
+      document.querySelector(".card").appendChild(playAgain);
+    }
+
+    function calculateScore(distance) {
+      const maxScore = 1000;
+      const penalty = distance * 10;
+      return Math.max(0, Math.round(maxScore - penalty));
+    }
+
+    function getDistanceMiles(lat1, lon1, lat2, lon2) {
+      const R = 3958.8;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+      return R * c;
+    }
+
+    function toRad(degrees) {
+      return degrees * Math.PI / 180;
+    }
+
+    function shuffle(array) {
+      let currentIndex = array.length;
+      let randomIndex;
+
+      while (currentIndex !== 0) {
+        randomIndex = Math.floor(Math.random() * currentIndex);
+        currentIndex--;
+
+        [array[currentIndex], array[randomIndex]] = [
+          array[randomIndex],
+          array[currentIndex]
+        ];
+      }
+
+      return array;
+    }
+
+    loadRound();
+  </script>
+</body>
+</html>
